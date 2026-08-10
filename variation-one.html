@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; }
+  body { font-family:'DM Sans',sans-serif; background:#0d0d0d; color:#e5e5e7; display:flex; flex-direction:column; padding:1rem; }
+  h1 { font-family:'Space Grotesk',sans-serif; font-size:.85rem; letter-spacing:.18em; text-transform:uppercase; color:#C9A961; text-align:center; }
+  .sub { text-align:center; font-size:.66rem; color:rgba(229,229,231,.4); margin:.25rem 0 .7rem; }
+
+  .setup { max-width:640px; margin:0 auto; display:flex; flex-direction:column; align-items:center; gap:.6rem; flex:1; justify-content:center; }
+  .row { display:flex; gap:.4rem; align-items:center; }
+  .rowlabel { font-size:.58rem; letter-spacing:.1em; text-transform:uppercase; color:rgba(229,229,231,.4); width:60px; text-align:right; }
+  .pill { font-family:'Space Grotesk',sans-serif; font-size:.64rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; padding:.38rem .85rem; border-radius:99px; background:rgba(255,255,255,.04); border:1.5px solid rgba(255,255,255,.12); color:rgba(229,229,231,.6); cursor:pointer; }
+  .pill.active { background:#FFD94A; color:#0d0d0d; border-color:#FFD94A; }
+  .startbtn { font-family:'Space Grotesk',sans-serif; font-size:.66rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; padding:.55rem 1.5rem; border-radius:99px; background:rgba(255,217,74,.15); border:1px solid rgba(255,217,74,.4); color:#FFD94A; cursor:pointer; margin-top:.2rem; }
+  .best { font-size:.62rem; color:rgba(229,229,231,.35); }
+  .best b { color:#FFD94A; }
+
+  /* ── frame matches INTUITY's real slide-card sizing ── */
+  #frame { flex:1; width:100%; max-width:min(94vw,1200px); margin:0 auto; display:flex; flex-direction:column;
+    background:linear-gradient(145deg,rgba(28,28,30,.97),rgba(18,18,20,.99));
+    border-radius:1.25rem; border:1px solid rgba(201,169,97,.22); overflow:hidden;
+    box-shadow:0 24px 70px rgba(0,0,0,.8), 0 0 80px rgba(201,169,97,.07); position:relative; }
+  #frame::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background:#FFD94A; opacity:.7; z-index:5; }
+
+  .scorebar { display:flex; justify-content:center; align-items:center; gap:1rem; font-size:.7rem; font-weight:700; padding:.6rem 0 .3rem; }
+  .scorebar span.hit { color:#4DC98A; } .scorebar span.miss { color:#E05555; } .scorebar span.mult { color:#FFD94A; }
+  .timer { margin:0 1rem; height:5px; border-radius:99px; background:rgba(255,255,255,.08); overflow:hidden; }
+  .timerfill { height:100%; background:#FFD94A; width:100%; transition:width 1s linear, background .3s; }
+
+  .sky { position:relative; flex:1; margin:.6rem 1rem; overflow:hidden; }
+  .star { position:absolute; font-family:'Space Grotesk',sans-serif; font-weight:800; font-size:.72rem; letter-spacing:.05em; text-transform:uppercase; padding:.4rem .8rem; border-radius:99px; background:rgba(255,255,255,.05); border:1.5px solid rgba(255,255,255,.15); color:rgba(229,229,231,.75); white-space:nowrap; cursor:pointer; animation:drift linear forwards; }
+  .star.miss-flash { border-color:#E05555; color:#E05555; background:rgba(224,85,85,.12); }
+  @keyframes drift { from { transform:translateX(-15%); } to { transform:translateX(105%); } }
+  .particle { position:absolute; width:6px; height:6px; border-radius:50%; pointer-events:none; }
+
+  .defbar { margin:0 1rem 1rem; text-align:center; padding:.8rem 1rem; background:rgba(255,255,255,.03); border:1px solid rgba(255,217,74,.25); border-radius:.85rem; }
+  .deflabel { font-size:.55rem; letter-spacing:.14em; text-transform:uppercase; color:rgba(255,217,74,.6); margin-bottom:.25rem; }
+  .deftext { font-size:.82rem; color:rgba(229,229,231,.85); }
+
+  .end { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.3rem; padding:1rem; text-align:center; }
+  .end .big { font-family:'Space Grotesk',sans-serif; font-size:2.6rem; font-weight:900; color:#FFD94A; }
+  .end .stat { font-size:.76rem; color:rgba(229,229,231,.5); }
+  .end .pb { font-size:.7rem; margin-top:.4rem; }
+  .end .pb.new { color:#4DC98A; font-weight:700; }
+  .end .pb.old { color:rgba(229,229,231,.4); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<h1>Shooting stars</h1>
+<div class="sub">catch the phrasal verb that matches the definition below</div>
+
+<div id="frame">
+  <div class="setup" id="setup">
+    <div class="row"><div class="rowlabel">mix</div>
+      <button class="pill active" data-mix="1" onclick="chooseMix(1,this)">Mix 1</button>
+      <button class="pill" data-mix="2" onclick="chooseMix(2,this)">Mix 2</button>
+    </div>
+    <div class="row"><div class="rowlabel">time</div>
+      <button class="pill" data-t="30" onclick="chooseTime(30,this)">30s</button>
+      <button class="pill active" data-t="60" onclick="chooseTime(60,this)">60s</button>
+      <button class="pill" data-t="90" onclick="chooseTime(90,this)">90s</button>
+    </div>
+    <button class="startbtn" onclick="startRound()">Start round</button>
+    <div class="best" id="bestLabel">personal best: <b>—</b></div>
+  </div>
+
+  <div id="game" class="hidden" style="display:flex; flex-direction:column; height:100%;">
+    <div class="scorebar"><span class="hit" id="hits">0 hit</span><span class="miss" id="misses">0 miss</span><span class="mult" id="mult">×1</span></div>
+    <div class="timer"><div class="timerfill" id="timerFill"></div></div>
+    <div class="sky" id="sky"></div>
+    <div class="defbar"><div class="deflabel">match this meaning</div><div class="deftext" id="defText">…</div></div>
+  </div>
+
+  <div id="end" class="end hidden">
+    <div class="big" id="endScore">0</div>
+    <div class="stat" id="endStat"></div>
+    <div class="pb" id="pbLine"></div>
+    <button class="startbtn" onclick="reset()">Play again</button>
+  </div>
+</div>
+
+<script>
+const MIX1 = [
+  {p:'GIVE UP', m:'to stop trying; to quit'},
+  {p:'PUT OFF', m:'to postpone'},
+  {p:'LOOK INTO', m:'to investigate'},
+  {p:'TAKE AFTER', m:'to resemble a relative'},
+  {p:'CALL OFF', m:'to cancel'},
+  {p:'BRING UP', m:'to raise a topic; to raise a child'},
+  {p:'RUN INTO', m:'to meet by chance'},
+  {p:'FIGURE OUT', m:'to understand after thought'},
+];
+const MIX2 = [
+  {p:'BACK OUT', m:'to withdraw from a commitment'},
+  {p:'CARRY ON', m:'to continue'},
+  {p:'DROP OFF', m:'to deliver; to fall asleep'},
+  {p:'GET OVER', m:'to recover from'},
+  {p:'HOLD ON', m:'to wait'},
+  {p:'SET UP', m:'to arrange or establish'},
+  {p:'COME ACROSS', m:'to find by chance'},
+  {p:'MAKE UP', m:'to invent; to reconcile'},
+];
+
+let mix = 1, roundTime = 60, timeLeft = 60;
+let pool = [], weight = {}, target = null;
+let hits = 0, misses = 0, streak = 0, bestStreak = 0, score = 0;
+let stars = [], spawnTimer = null, countdownTimer = null;
+let personalBest = null; // in-memory only for this demo; real app persists via localStorage
+const LANE_COUNT = 6;
+let laneBusy = new Array(LANE_COUNT).fill(false);
+
+function multiplierFor(s){ return s >= 8 ? 2 : s >= 5 ? 1.5 : s >= 3 ? 1.2 : 1; }
+
+function chooseMix(n, btn){
+  mix = n;
+  document.querySelectorAll('[data-mix]').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+function chooseTime(t, btn){
+  roundTime = t;
+  document.querySelectorAll('[data-t]').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function startRound(){
+  pool = mix === 1 ? MIX1 : MIX2;
+  weight = {}; pool.forEach(w => weight[w.p] = 1);
+  hits = 0; misses = 0; streak = 0; bestStreak = 0; score = 0; timeLeft = roundTime;
+  document.getElementById('setup').classList.add('hidden');
+  document.getElementById('end').classList.add('hidden');
+  document.getElementById('game').classList.remove('hidden');
+  document.getElementById('sky').innerHTML = '';
+  stars = [];
+  laneBusy = new Array(LANE_COUNT).fill(false);
+  updateScoreLabels();
+  pickTarget();
+  spawnStar();
+  spawnTimer = setInterval(spawnStar, 1900);
+  countdownTimer = setInterval(tick, 1000);
+}
+
+function tick(){
+  timeLeft--;
+  const pct = (timeLeft / roundTime) * 100;
+  const fill = document.getElementById('timerFill');
+  fill.style.width = pct + '%';
+  fill.style.background = timeLeft <= 10 ? '#E05555' : '#FFD94A';
+  if (timeLeft <= 0) endRound();
+}
+
+function weightedPick(){
+  const total = pool.reduce((s,w)=>s+weight[w.p], 0);
+  let r = Math.random()*total;
+  for (const w of pool){ r -= weight[w.p]; if (r<=0) return w; }
+  return pool[0];
+}
+
+function pickTarget(){
+  target = weightedPick();
+  document.getElementById('defText').textContent = target.m;
+}
+
+function spawnStar(){
+  const freeLanes = laneBusy.map((b,i)=>b?null:i).filter(i=>i!==null);
+  if (freeLanes.length === 0) return; // sky is full, wait for next tick
+
+  const sky = document.getElementById('sky');
+  const forceTarget = !stars.some(s=>s.dataset.phrase===target.p);
+  const word = forceTarget ? target : weightedPick();
+  const lane = freeLanes[Math.floor(Math.random()*freeLanes.length)];
+  laneBusy[lane] = true;
+
+  const el = document.createElement('div');
+  el.className = 'star';
+  el.textContent = word.p;
+  el.dataset.phrase = word.p;
+  el.dataset.lane = lane;
+  const laneHeightPct = 100 / LANE_COUNT;
+  el.style.top = (lane * laneHeightPct + laneHeightPct * 0.2) + '%';
+  el.style.animationDuration = (11 + Math.random()*6) + 's';
+  el.onclick = () => handleClick(el, word);
+  el.addEventListener('animationend', () => { laneBusy[lane] = false; el.remove(); stars = stars.filter(s=>s!==el); });
+  sky.appendChild(el);
+  stars.push(el);
+}
+
+function burst(x, y){
+  const sky = document.getElementById('sky');
+  const colors = ['#C9A961','#FFD060','#4DC98A','#5B9BD5','#fff'];
+  for (let i=0;i<10;i++){
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.left = x+'px'; p.style.top = y+'px';
+    p.style.background = colors[Math.floor(Math.random()*colors.length)];
+    const ang = Math.random()*Math.PI*2, dist = 24+Math.random()*28;
+    p.style.transition = 'transform .5s ease-out, opacity .5s ease-out';
+    sky.appendChild(p);
+    requestAnimationFrame(()=>{
+      p.style.transform = `translate(${Math.cos(ang)*dist}px, ${Math.sin(ang)*dist}px)`;
+      p.style.opacity = '0';
+    });
+    setTimeout(()=>p.remove(), 520);
+  }
+}
+
+function updateScoreLabels(){
+  document.getElementById('hits').textContent = hits + ' hit';
+  document.getElementById('misses').textContent = misses + ' miss';
+  document.getElementById('mult').textContent = '×' + multiplierFor(streak);
+}
+
+function handleClick(el, word){
+  if (word.p === target.p){
+    const r = el.getBoundingClientRect(), sr = document.getElementById('sky').getBoundingClientRect();
+    burst(r.left - sr.left + r.width/2, r.top - sr.top + r.height/2);
+    hits++; streak++; bestStreak = Math.max(bestStreak, streak);
+    score += 10 * multiplierFor(streak);
+    weight[word.p] = Math.max(1, weight[word.p] - 1);
+    laneBusy[el.dataset.lane] = false;
+    el.remove(); stars = stars.filter(s=>s!==el);
+    updateScoreLabels();
+    pickTarget();
+  } else {
+    misses++; streak = 0;
+    weight[target.p] = weight[target.p] + 3;
+    updateScoreLabels();
+    el.classList.add('miss-flash');
+    setTimeout(()=>el.classList.remove('miss-flash'), 350);
+  }
+}
+
+function endRound(){
+  clearInterval(spawnTimer); clearInterval(countdownTimer);
+  document.getElementById('game').classList.add('hidden');
+  document.getElementById('end').classList.remove('hidden');
+  const finalScore = Math.round(score);
+  const accuracy = hits + misses > 0 ? Math.round((hits/(hits+misses))*100) : 0;
+  document.getElementById('endScore').textContent = finalScore;
+  document.getElementById('endStat').textContent = `${hits} hit · ${misses} missed · ${accuracy}% accuracy · best streak ${bestStreak}`;
+
+  const pbLine = document.getElementById('pbLine');
+  if (personalBest === null || finalScore > personalBest){
+    personalBest = finalScore;
+    pbLine.textContent = '★ new personal best!';
+    pbLine.className = 'pb new';
+  } else {
+    pbLine.textContent = `personal best: ${personalBest}`;
+    pbLine.className = 'pb old';
+  }
+  document.getElementById('bestLabel').innerHTML = `personal best: <b>${personalBest === null ? '—' : personalBest}</b>`;
+}
+
+function reset(){
+  document.getElementById('end').classList.add('hidden');
+  document.getElementById('setup').classList.remove('hidden');
+}
+</script>
+</body>
+</html>
