@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; }
+  body { font-family:'DM Sans',sans-serif; background:#0d0d0d; color:#e5e5e7; display:flex; flex-direction:column; padding:1rem; }
+  h1 { font-family:'Space Grotesk',sans-serif; font-size:.85rem; letter-spacing:.18em; text-transform:uppercase; color:#C9A961; text-align:center; }
+  .sub { text-align:center; font-size:.66rem; color:rgba(229,229,231,.4); margin:.25rem 0 .7rem; }
+
+  .setup { max-width:640px; margin:0 auto; display:flex; flex-direction:column; align-items:center; gap:.7rem; flex:1; justify-content:center; }
+  .row { display:flex; gap:.4rem; align-items:center; }
+  .rowlabel { font-size:.58rem; letter-spacing:.1em; text-transform:uppercase; color:rgba(229,229,231,.4); width:60px; text-align:right; }
+  .pill { font-family:'Space Grotesk',sans-serif; font-size:.68rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; padding:.42rem .95rem; border-radius:99px; background:rgba(255,255,255,.04); border:1.5px solid rgba(255,255,255,.12); color:rgba(229,229,231,.6); cursor:pointer; }
+  .pill.active { background:#FFD94A; color:#0d0d0d; border-color:#FFD94A; }
+  .startbtn { font-family:'Space Grotesk',sans-serif; font-size:.68rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; padding:.6rem 1.7rem; border-radius:99px; background:rgba(255,217,74,.15); border:1px solid rgba(255,217,74,.4); color:#FFD94A; cursor:pointer; margin-top:.2rem; }
+  .best { font-size:.62rem; color:rgba(229,229,231,.35); }
+  .best b { color:#FFD94A; }
+
+  #frame { flex:1; width:100%; max-width:min(94vw,1200px); margin:0 auto; display:flex; flex-direction:column;
+    background:linear-gradient(145deg,rgba(28,28,30,.97),rgba(18,18,20,.99));
+    border-radius:1.25rem; border:1px solid rgba(201,169,97,.22); overflow:hidden;
+    box-shadow:0 24px 70px rgba(0,0,0,.8), 0 0 80px rgba(201,169,97,.07); position:relative; }
+  #frame::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background:#FFD94A; opacity:.7; z-index:5; }
+
+  .scorebar { display:flex; justify-content:center; align-items:center; gap:1.1rem; font-size:.7rem; font-weight:700; padding:.6rem 0 .3rem; }
+  .scorebar span.remain { color:#FFD94A; } .scorebar span.miss { color:#E05555; } .scorebar span.time { color:rgba(229,229,231,.5); font-variant-numeric:tabular-nums; }
+  .progressbar { margin:0 1rem; height:5px; border-radius:99px; background:rgba(255,255,255,.08); overflow:hidden; }
+  .progressfill { height:100%; background:#4DC98A; width:0%; transition:width .3s; }
+
+  .field { position:relative; flex:1; margin:.6rem 1rem; overflow:hidden; display:grid; }
+  .word { font-family:'Space Grotesk',sans-serif; font-weight:800; letter-spacing:.02em; text-transform:uppercase; white-space:nowrap; cursor:pointer; opacity:0; animation:popIn .3s ease forwards; justify-self:center; align-self:center; transition:opacity .2s, transform .2s; }
+  .word.miss-flash { color:#E05555 !important; animation:shakeMiss .3s ease; }
+  @keyframes popIn { to { opacity:1; } }
+  @keyframes shakeMiss { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+  .particle { position:absolute; width:6px; height:6px; border-radius:50%; pointer-events:none; }
+
+  .defbar { margin:0 1rem 1rem; text-align:center; padding:.8rem 1rem; background:rgba(255,255,255,.03); border:1px solid rgba(255,217,74,.25); border-radius:.85rem; }
+  .deflabel { font-size:.55rem; letter-spacing:.14em; text-transform:uppercase; color:rgba(255,217,74,.6); margin-bottom:.25rem; }
+  .deftext { font-size:.82rem; color:rgba(229,229,231,.85); }
+
+  .end { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.3rem; padding:1rem; text-align:center; }
+  .end .big { font-family:'Space Grotesk',sans-serif; font-size:2rem; font-weight:900; color:#4DC98A; }
+  .end .stat { font-size:.76rem; color:rgba(229,229,231,.5); }
+  .end .pb { font-size:.7rem; margin-top:.4rem; }
+  .end .pb.new { color:#4DC98A; font-weight:700; }
+  .end .pb.old { color:rgba(229,229,231,.4); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<h1>Battle mode</h1>
+<div class="sub">flood the board, then clear it — match every word to the meaning shown</div>
+
+<div id="frame">
+  <div class="setup" id="setup">
+    <div class="row"><div class="rowlabel">words</div>
+      <button class="pill" data-n="20" onclick="chooseCount(20,this)">20</button>
+      <button class="pill active" data-n="40" onclick="chooseCount(40,this)">40</button>
+      <button class="pill" data-n="60" onclick="chooseCount(60,this)">60</button>
+      <button class="pill" data-n="80" onclick="chooseCount(80,this)">80</button>
+    </div>
+    <button class="startbtn" onclick="startBattle()">Start battle</button>
+    <div class="best" id="bestLabel">fastest clear: <b>—</b></div>
+  </div>
+
+  <div id="game" class="hidden" style="display:flex; flex-direction:column; height:100%;">
+    <div class="scorebar"><span class="remain" id="remainLabel">40 left</span><span class="miss" id="missLabel">0 miss</span><span class="time" id="timeLabel">0:00</span></div>
+    <div class="progressbar"><div class="progressfill" id="progressFill"></div></div>
+    <div class="field" id="field"></div>
+    <div class="defbar"><div class="deflabel">match this meaning</div><div class="deftext" id="defText">…</div></div>
+  </div>
+
+  <div id="end" class="end hidden">
+    <div class="big" id="endTime">0:00</div>
+    <div class="stat" id="endStat"></div>
+    <div class="pb" id="pbLine"></div>
+    <button class="startbtn" onclick="reset()">Play again</button>
+  </div>
+</div>
+
+<script>
+const POOL = [
+  {p:'GIVE UP', m:'to stop trying; to quit'},
+  {p:'PUT OFF', m:'to postpone'},
+  {p:'LOOK INTO', m:'to investigate'},
+  {p:'TAKE AFTER', m:'to resemble a relative'},
+  {p:'CALL OFF', m:'to cancel'},
+  {p:'BRING UP', m:'to raise a topic; to raise a child'},
+  {p:'RUN INTO', m:'to meet by chance'},
+  {p:'FIGURE OUT', m:'to understand after thought'},
+  {p:'SET UP', m:'to arrange or establish'},
+  {p:'COME ACROSS', m:'to find by chance'},
+  {p:'BACK OUT', m:'to withdraw from a commitment'},
+  {p:'CARRY ON', m:'to continue'},
+  {p:'DROP OFF', m:'to deliver; to fall asleep'},
+  {p:'GET OVER', m:'to recover from'},
+  {p:'HOLD ON', m:'to wait'},
+  {p:'MAKE UP', m:'to invent; to reconcile'},
+];
+
+let wordCount = 40, totalCount = 40, remaining = 0, misses = 0, elapsed = 0;
+let target = null, board = [], stopwatch = null;
+let personalBest = {}; // in-memory, keyed by word count; real app persists via localStorage
+
+const COLORS = ['#e5e5e7','rgba(229,229,231,.85)','rgba(229,229,231,.65)','rgba(229,229,231,.5)','#C9A961'];
+const GRID_DIMS = { 20:{cols:5,rows:4}, 40:{cols:8,rows:5}, 60:{cols:10,rows:6}, 80:{cols:10,rows:8} };
+
+function chooseCount(n, btn){
+  wordCount = n;
+  document.querySelectorAll('[data-n]').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function shuffled(a){
+  const b = [...a];
+  for (let i=b.length-1; i>0; i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [b[i],b[j]] = [b[j],b[i]];
+  }
+  return b;
+}
+
+function startBattle(){
+  totalCount = wordCount; remaining = wordCount; misses = 0; elapsed = 0;
+  document.getElementById('setup').classList.add('hidden');
+  document.getElementById('end').classList.add('hidden');
+  document.getElementById('game').classList.remove('hidden');
+  const field = document.getElementById('field');
+  field.innerHTML = '';
+  board = [];
+
+  const dims = GRID_DIMS[wordCount];
+  field.style.gridTemplateColumns = `repeat(${dims.cols}, 1fr)`;
+  field.style.gridTemplateRows = `repeat(${dims.rows}, 1fr)`;
+  const totalCells = dims.cols * dims.rows;
+  const cellIndices = shuffled([...Array(totalCells).keys()]).slice(0, wordCount);
+
+  for (let i=0;i<wordCount;i++){
+    const w = POOL[Math.floor(Math.random()*POOL.length)];
+    const el = document.createElement('div');
+    el.className = 'word';
+    el.textContent = w.p;
+    el.dataset.phrase = w.p;
+    const col = (cellIndices[i] % dims.cols) + 1;
+    const row = Math.floor(cellIndices[i] / dims.cols) + 1;
+    el.style.gridColumn = col;
+    el.style.gridRow = row;
+    const isBig = Math.random() < 0.5;
+    const base = isBig ? 1.5 : 0.75;
+    el.style.fontSize = (base + Math.random()*0.3) + 'rem';
+    el.style.color = COLORS[Math.floor(Math.random()*COLORS.length)];
+    el.style.animationDelay = (Math.random()*0.5) + 's';
+    el.onclick = () => handleClick(el, w);
+    field.appendChild(el);
+    board.push(el);
+  }
+
+  updateLabels();
+  pickTarget();
+  stopwatch = setInterval(()=>{
+    elapsed++;
+    document.getElementById('timeLabel').textContent = formatTime(elapsed);
+  }, 1000);
+}
+
+function formatTime(s){
+  const m = Math.floor(s/60), sec = s%60;
+  return m + ':' + String(sec).padStart(2,'0');
+}
+
+function pickTarget(){
+  if (board.length === 0) return;
+  const phrases = [...new Set(board.map(el=>el.dataset.phrase))];
+  const chosenPhrase = phrases[Math.floor(Math.random()*phrases.length)];
+  target = POOL.find(w=>w.p===chosenPhrase);
+  document.getElementById('defText').textContent = target.m;
+}
+
+function burst(x, y){
+  const field = document.getElementById('field');
+  const colors = ['#C9A961','#FFD060','#4DC98A','#5B9BD5','#fff'];
+  for (let i=0;i<8;i++){
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.left = x+'px'; p.style.top = y+'px';
+    p.style.background = colors[Math.floor(Math.random()*colors.length)];
+    const ang = Math.random()*Math.PI*2, dist = 18+Math.random()*22;
+    p.style.transition = 'transform .45s ease-out, opacity .45s ease-out';
+    field.appendChild(p);
+    requestAnimationFrame(()=>{
+      p.style.transform = `translate(${Math.cos(ang)*dist}px, ${Math.sin(ang)*dist}px)`;
+      p.style.opacity = '0';
+    });
+    setTimeout(()=>p.remove(), 470);
+  }
+}
+
+function updateLabels(){
+  document.getElementById('remainLabel').textContent = remaining + ' left';
+  document.getElementById('missLabel').textContent = misses + ' miss';
+  const pct = ((totalCount - remaining) / totalCount) * 100;
+  document.getElementById('progressFill').style.width = pct + '%';
+}
+
+function handleClick(el, word){
+  if (word.p === target.p){
+    const r = el.getBoundingClientRect(), fr = document.getElementById('field').getBoundingClientRect();
+    burst(r.left - fr.left + r.width/2, r.top - fr.top + r.height/2);
+    el.remove();
+    board = board.filter(b=>b!==el);
+    remaining--;
+    updateLabels();
+    if (remaining === 0){ endBattle(); return; }
+    pickTarget();
+  } else {
+    misses++;
+    updateLabels();
+    el.classList.add('miss-flash');
+    setTimeout(()=>el.classList.remove('miss-flash'), 300);
+  }
+}
+
+function endBattle(){
+  clearInterval(stopwatch);
+  document.getElementById('game').classList.add('hidden');
+  document.getElementById('end').classList.remove('hidden');
+  document.getElementById('endTime').textContent = formatTime(elapsed);
+  document.getElementById('endStat').textContent = `${totalCount} cleared · ${misses} misses`;
+
+  const pbLine = document.getElementById('pbLine');
+  const prevBest = personalBest[totalCount];
+  if (prevBest === undefined || elapsed < prevBest){
+    personalBest[totalCount] = elapsed;
+    pbLine.textContent = '★ new fastest clear!';
+    pbLine.className = 'pb new';
+  } else {
+    pbLine.textContent = `fastest clear: ${formatTime(prevBest)}`;
+    pbLine.className = 'pb old';
+  }
+  document.getElementById('bestLabel').innerHTML = `fastest clear: <b>${personalBest[wordCount] === undefined ? '—' : formatTime(personalBest[wordCount])}</b>`;
+}
+
+function reset(){
+  document.getElementById('end').classList.add('hidden');
+  document.getElementById('setup').classList.remove('hidden');
+}
+</script>
+</body>
+</html>
